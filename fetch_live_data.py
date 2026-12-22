@@ -186,6 +186,16 @@ BLOCK_GOOGLE = {
     "SPCA Pet Insurance",
 }
 
+# Companies whose Trustpilot results must NEVER be attached: the only same-name
+# profile found belongs to an unrelated business (mirrors BLOCK_GOOGLE). Musky
+# (musky.es, pet insurance, Spain) was borrowing the Trustpilot profile of
+# musky.nl, a Dutch perfume shop. Same brand token, different company; the core
+# guard (tp_profile_belongs_to) strips the TLD, so it treats musky.es and
+# musky.nl as equal, which is why only an explicit block stops the match.
+BLOCK_TRUSTPILOT = {
+    "Musky",
+}
+
 # Optional fallback review count when MANUAL_G_URL extraction returns rating
 # but no count (some listings on Linux Chromium don't expose the count node).
 # Only used when the script DID extract a valid rating from the override URL.
@@ -603,6 +613,11 @@ def fetch_trustpilot(page, company_name, website):
       2. Trustpilot search by company name (brand-token validated)
     """
     reached_page = False
+
+    # Manual block — the only same-name profile belongs to an unrelated company.
+    if company_name in BLOCK_TRUSTPILOT:
+        log(f"            Trustpilot: '{company_name}' is in BLOCK_TRUSTPILOT — not_listed")
+        return "not_listed", 0.0, 0, ""
 
     # Manual override — preferred URL wins over auto-discovery.
     manual = MANUAL_TP_URL.get(company_name)
@@ -1269,6 +1284,10 @@ def fetch_trustpilot_http(company_name, website):
         domains.append(d[4:] if d.startswith('www.') else 'www.' + d)
 
     state = {"saw_404": False, "saw_block": False}
+
+    # Manual block — the only same-name profile belongs to an unrelated company.
+    if company_name in BLOCK_TRUSTPILOT:
+        return "not_listed", 0.0, 0, ""
 
     def _try(url):
         try:
